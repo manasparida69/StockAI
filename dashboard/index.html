@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>StockAI – ML-Powered Stock Prediction Dashboard</title>
+  <meta name="description" content="Predict stock prices using Random Forest, SVR, Gradient Boosting and more. Real-time data powered by Yahoo Finance."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<!-- ── NAV ──────────────────────────────────────────────────────────────── -->
+<nav class="navbar" id="navbar">
+  <div class="nav-brand">
+    <span class="brand-icon">📈</span>
+    <span class="brand-text">Stock<span class="accent">AI</span></span>
+  </div>
+  <div class="nav-links">
+    <a href="#" class="nav-link active" data-section="predict" id="nav-predict">Predict</a>
+    <a href="#" class="nav-link" data-section="compare" id="nav-compare">Compare</a>
+    <a href="#" class="nav-link" data-section="about" id="nav-about">Models</a>
+  </div>
+  <div class="nav-status">
+    <span class="status-dot"></span>
+    <span class="status-text">Live Data</span>
+  </div>
+</nav>
+
+<!-- ── HERO ─────────────────────────────────────────────────────────────── -->
+<section class="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-content">
+    <div class="hero-badge">🤖 Machine Learning Powered</div>
+    <h1 class="hero-title">Predict the Market<br/><span class="gradient-text">Before It Moves</span></h1>
+    <p class="hero-sub">Ensemble ML models — Random Forest, SVR, Gradient Boosting &amp; Linear Regression — trained on real-time Yahoo Finance data.</p>
+
+    <!-- Search Bar -->
+    <div class="search-bar" id="search-bar">
+      <input type="text" id="symbol-input" placeholder="Enter ticker symbol (e.g. AAPL, TSLA, GOOGL)…" autocomplete="off"/>
+      <button id="predict-btn" onclick="runPrediction()">
+        <span id="btn-text">Analyze Stock</span>
+        <span id="btn-spinner" class="spinner hidden"></span>
+      </button>
+    </div>
+
+    <!-- Quick chips -->
+    <div class="chip-row">
+      <span class="chip" onclick="quickSearch('AAPL')">AAPL</span>
+      <span class="chip" onclick="quickSearch('TSLA')">TSLA</span>
+      <span class="chip" onclick="quickSearch('GOOGL')">GOOGL</span>
+      <span class="chip" onclick="quickSearch('MSFT')">MSFT</span>
+      <span class="chip" onclick="quickSearch('AMZN')">AMZN</span>
+      <span class="chip" onclick="quickSearch('NVDA')">NVDA</span>
+    </div>
+  </div>
+</section>
+
+<!-- ── ERROR BANNER ──────────────────────────────────────────────────────── -->
+<div class="error-banner hidden" id="error-banner">
+  <span id="error-text"></span>
+  <button onclick="document.getElementById('error-banner').classList.add('hidden')">✕</button>
+</div>
+
+<!-- ── RESULTS ───────────────────────────────────────────────────────────── -->
+<section class="results hidden" id="results-section">
+
+  <!-- Stock Header -->
+  <div class="stock-header glass-card" id="stock-header">
+    <div class="stock-identity">
+      <div class="stock-ticker" id="res-symbol">—</div>
+      <div class="stock-name" id="res-name">Loading…</div>
+    </div>
+    <div class="stock-price-block">
+      <div class="stock-price" id="res-price">—</div>
+      <div class="price-change" id="res-change">—</div>
+    </div>
+    <div class="stock-forecast">
+      <div class="forecast-label">Tomorrow's Forecast</div>
+      <div class="forecast-price" id="res-forecast">—</div>
+      <div class="forecast-model" id="res-best-model">—</div>
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="kpi-row" id="kpi-row">
+    <div class="kpi-card glass-card">
+      <div class="kpi-label">RSI (14)</div>
+      <div class="kpi-value" id="kpi-rsi">—</div>
+      <div class="kpi-hint" id="kpi-rsi-hint">—</div>
+    </div>
+    <div class="kpi-card glass-card">
+      <div class="kpi-label">MACD</div>
+      <div class="kpi-value" id="kpi-macd">—</div>
+      <div class="kpi-hint">Signal line diff</div>
+    </div>
+    <div class="kpi-card glass-card">
+      <div class="kpi-label">MA 7 / 21 / 50</div>
+      <div class="kpi-value" id="kpi-ma">—</div>
+      <div class="kpi-hint">Moving averages</div>
+    </div>
+    <div class="kpi-card glass-card">
+      <div class="kpi-label">Volatility</div>
+      <div class="kpi-value" id="kpi-vol">—</div>
+      <div class="kpi-hint">10-day std dev</div>
+    </div>
+  </div>
+
+  <!-- Charts Row -->
+  <div class="charts-row">
+    <div class="chart-card glass-card wide">
+      <div class="chart-header">
+        <span class="chart-title">Price History &amp; Moving Averages</span>
+        <div class="period-btns">
+          <button class="period-btn active" onclick="setPeriod(this,'1M')">1M</button>
+          <button class="period-btn" onclick="setPeriod(this,'3M')">3M</button>
+          <button class="period-btn" onclick="setPeriod(this,'6M')">6M</button>
+          <button class="period-btn" onclick="setPeriod(this,'1Y')">1Y</button>
+        </div>
+      </div>
+      <canvas id="priceChart" height="90"></canvas>
+    </div>
+  </div>
+
+  <!-- Model Comparison -->
+  <div class="charts-row">
+    <div class="chart-card glass-card">
+      <div class="chart-header"><span class="chart-title">Model Predictions vs Actual</span></div>
+      <canvas id="predChart" height="120"></canvas>
+    </div>
+    <div class="chart-card glass-card narrow">
+      <div class="chart-header"><span class="chart-title">Model Performance (R²)</span></div>
+      <canvas id="r2Chart" height="120"></canvas>
+      <div class="model-table" id="model-table"></div>
+    </div>
+  </div>
+
+</section>
+
+<!-- ── COMPARE SECTION ───────────────────────────────────────────────────── -->
+<section class="compare-section hidden" id="compare-section">
+  <div class="section-header">
+    <h2>Compare Stocks</h2>
+    <div class="compare-input-row">
+      <input type="text" id="compare-input" placeholder="AAPL,MSFT,GOOGL,TSLA" value="AAPL,MSFT,GOOGL,TSLA"/>
+      <button onclick="runCompare()" class="btn-primary">Compare</button>
+    </div>
+  </div>
+  <div class="compare-cards" id="compare-cards"></div>
+  <div class="chart-card glass-card" id="compare-chart-card" style="margin-top:2rem;display:none;">
+    <div class="chart-header"><span class="chart-title">1-Year Normalized Returns (%)</span></div>
+    <canvas id="compareChart" height="80"></canvas>
+  </div>
+</section>
+
+<!-- ── MODELS INFO ───────────────────────────────────────────────────────── -->
+<section class="models-section hidden" id="about-section">
+  <h2 class="section-title">ML Models Used</h2>
+  <div class="models-grid">
+    <div class="model-info-card glass-card">
+      <div class="model-icon">🌲</div>
+      <h3>Random Forest</h3>
+      <p>Ensemble of decision trees trained on 14 technical features. Handles non-linearity and outliers robustly.</p>
+      <div class="tag">Ensemble</div>
+    </div>
+    <div class="model-info-card glass-card">
+      <div class="model-icon">📈</div>
+      <h3>Gradient Boosting</h3>
+      <p>Sequential boosting algorithm that minimises prediction error iteratively. Excellent on structured tabular data.</p>
+      <div class="tag">Boosting</div>
+    </div>
+    <div class="model-info-card glass-card">
+      <div class="model-icon">🔵</div>
+      <h3>SVR (RBF Kernel)</h3>
+      <p>Support Vector Regression maps features to high-dimensional space. Strong generalisation on small datasets.</p>
+      <div class="tag">Kernel Method</div>
+    </div>
+    <div class="model-info-card glass-card">
+      <div class="model-icon">📉</div>
+      <h3>Linear Regression</h3>
+      <p>Baseline model. Fast, interpretable, and effective when relationships between features and price are linear.</p>
+      <div class="tag">Baseline</div>
+    </div>
+  </div>
+  <div class="pipeline-card glass-card">
+    <h3>Pipeline</h3>
+    <div class="pipeline-steps">
+      <div class="step">1. Fetch Data<br/><small>yfinance</small></div>
+      <div class="arrow">→</div>
+      <div class="step">2. Feature Eng.<br/><small>RSI·MACD·MA</small></div>
+      <div class="arrow">→</div>
+      <div class="step">3. Scale<br/><small>MinMaxScaler</small></div>
+      <div class="arrow">→</div>
+      <div class="step">4. Train/Test<br/><small>85/15 split</small></div>
+      <div class="arrow">→</div>
+      <div class="step">5. Predict<br/><small>Next-day close</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── FOOTER ────────────────────────────────────────────────────────────── -->
+<footer class="footer">
+  <p>StockAI &copy; 2025 · Built with Python · scikit-learn · yfinance · Chart.js</p>
+  <p class="disclaimer">⚠️ For educational purposes only. Not financial advice.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
